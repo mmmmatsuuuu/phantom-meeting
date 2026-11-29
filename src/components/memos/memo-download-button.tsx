@@ -1,21 +1,8 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Editor } from "@tiptap/core";
-import StarterKit from "@tiptap/starter-kit";
-import { Markdown } from "tiptap-markdown";
+import { noteContentToMarkdown } from "@/lib/tiptap/note-markdown";
 import type { TiptapContent } from "@/lib/db/memos";
-
-function contentToMarkdown(content: TiptapContent): string {
-  const editor = new Editor({
-    extensions: [StarterKit, Markdown],
-    content,
-  });
-  const storage = editor.storage as unknown as { markdown: { getMarkdown: () => string } };
-  const md = storage.markdown.getMarkdown();
-  editor.destroy();
-  return md;
-}
 
 function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -55,7 +42,7 @@ export default function MemoDownloadButton({ filename, sections }: Props) {
         if (memo.timestamp_seconds !== null) {
           parts.push(`> ⏱ ${formatTime(memo.timestamp_seconds)}\n`);
         }
-        parts.push(contentToMarkdown(memo.content));
+        parts.push(noteContentToMarkdown(memo.content));
         parts.push("\n---\n");
       }
     }

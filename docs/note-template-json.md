@@ -15,7 +15,7 @@ tiptap の文書 JSON。最上位は `{"type": "doc", "content": [...]}`。
 | 引用 | `{"type": "blockquote", "content": [段落]}` | 発問（「考えてみよう：…」） |
 | 区切り線 | `{"type": "horizontalRule"}` | 区切りと区切りの間 |
 | 箇条書き | `{"type": "bulletList", "content": [{"type": "listItem", "content": [段落]}]}` | |
-| 文字 | `{"type": "text", "text": "…"}` | 太字は `"marks": [{"type": "bold"}]` |
+| 文字 | `{"type": "text", "text": "…"}` | 太字は `"marks": [{"type": "bold"}]`。文字色は `"marks": [{"type": "textStyle", "attrs": {"color": "var(--note-red)"}}]`（`--note-blue` / `--note-green` も可） |
 
 画像は JSON では入れず、読み込んだあとにエディタへ貼り付ける（貼り付けた画像だけが、生徒のノートで使える）。
 
