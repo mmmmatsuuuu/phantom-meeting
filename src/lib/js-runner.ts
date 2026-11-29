@@ -1,4 +1,4 @@
-const RUN_TIMEOUT_MS = 10_000;
+import { timeoutMessage } from "@/lib/run-timeout";
 
 type OutgoingMessage =
   | { type: "log"; text: string }
@@ -7,16 +7,25 @@ type OutgoingMessage =
 
 let counter = 0;
 
+export type JavaScriptRun = {
+  /** 実行結果。正常終了・エラー・停止・時間切れのいずれでも解決する（停止のときは error が null） */
+  result: Promise<{ error: string | null }>;
+  /** 実行を止める。iframe ごと破棄する */
+  stop: () => void;
+};
+
 /**
  * サンドボックス化した iframe 内で任意の JavaScript を実行する。
  * console.log の出力・エラーは postMessage で親（このモジュール）に転送される。
  * input 用の window.prompt() は iframe の sandbox 属性に allow-modals を付与して許可する
  * （allow-same-origin は付与しないため、親ページの Cookie・DOM には到達できない）。
+ * timeoutMs が null なら時間制限をかけない（停止ボタンで止める前提）。
  */
-export async function runJavaScriptCode(
+export function runJavaScriptCode(
   code: string,
-  onOutput: (text: string) => void
-): Promise<{ error: string | null }> {
+  onOutput: (text: string) => void,
+  options: { timeoutMs: number | null }
+): JavaScriptRun {
   const id = `code-playground-run-${++counter}`;
 
   const iframe = document.createElement("iframe");
@@ -24,12 +33,13 @@ export async function runJavaScriptCode(
   iframe.style.display = "none";
   document.body.appendChild(iframe);
 
-  return new Promise((resolve) => {
+  let stop = () => {};
+  const result = new Promise<{ error: string | null }>((resolve) => {
     let settled = false;
 
     const cleanup = () => {
       window.removeEventListener("message", handleMessage);
-      clearTimeout(timeoutId);
+      if (timeoutId) clearTimeout(timeoutId);
       iframe.remove();
     };
 
@@ -56,10 +66,12 @@ export async function runJavaScriptCode(
     };
     window.addEventListener("message", handleMessage);
 
-    const timeoutId = setTimeout(() => {
-      onOutput("実行がタイムアウトしました（無限ループの可能性があります）\n");
-      finish("timeout");
-    }, RUN_TIMEOUT_MS);
+    const { timeoutMs } = options;
+    const timeoutId =
+      timeoutMs === null
+        ? null
+        : setTimeout(() => finish(timeoutMessage(timeoutMs)), timeoutMs);
+    stop = () => finish(null);
 
     const escapedCode = JSON.stringify(code);
     const html = `<!doctype html><html><body><script>
@@ -79,4 +91,5 @@ export async function runJavaScriptCode(
 
     iframe.srcdoc = html;
   });
+  return { result, stop: () => stop() };
 }

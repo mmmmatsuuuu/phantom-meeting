@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { MakerRun } from "@/lib/maker-python-runner";
+import type { PythonRun } from "@/lib/python-sandbox";
 
 // 無限ループなどで大量に出力されたときに、描画が重くならないようにするための上限
 const MAX_OUTPUT_CHARS = 8000;
@@ -27,7 +27,7 @@ export default function MakerConsole({ code }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [waitingInput, setWaitingInput] = useState(false);
   const [inputDraft, setInputDraft] = useState("");
-  const runRef = useRef<MakerRun | null>(null);
+  const runRef = useRef<PythonRun | null>(null);
 
   useEffect(() => () => runRef.current?.stop(), []);
 
@@ -46,7 +46,7 @@ export default function MakerConsole({ code }: Props) {
     setWaitingInput(false);
     setState("preparing");
 
-    const { runMakerPython } = await import("@/lib/maker-python-runner");
+    const { runMakerPython } = await import("@/lib/python-sandbox");
     runRef.current = runMakerPython(code, {
       onStarted: () => setState("running"),
       onOutput: appendOutput,

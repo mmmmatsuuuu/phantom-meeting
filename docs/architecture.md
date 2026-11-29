@@ -263,7 +263,7 @@ src/
 │   │   └── users.ts                                     # プロフィール・生徒一覧
 │   ├── contents-order.ts                                # コンテンツ管理：単元を新しい順に並べる（純粋関数）
 │   ├── dev-login.ts                                     # 開発環境専用：ダミーアカウントでのログインを有効にする条件
-│   ├── maker-python-runner.ts                           # 自由制作：他の生徒のコードを隔離して動かす（sandbox iframe 内の Worker）
+│   ├── python-sandbox.ts                                # Python の隔離実行（sandbox iframe 内の Worker）。プレイグラウンドと自由制作で共通
 │   ├── maker-roster.ts                                  # 自由制作：提出状況の一覧の組み立て（純粋関数）
 │   ├── maker-settings.ts                                # 自由制作：課題設定・クラスの扱い（純粋関数）
 │   ├── review-prompt.ts                                 # AIで振り返る：プロンプトの組み立てと上限処理（純粋関数）
@@ -273,8 +273,8 @@ src/
 │   ├── hooks/
 │   │   ├── use-code-block-state.ts                      # エディタのカーソル位置がコードブロックか・その言語を追うフック（ツールバー用）
 │   │   └── use-lazy-fetch.ts                            # 必要になったときだけ取得し、同じ URL なら再取得しないフック
-│   ├── pyodide-runner.ts                                # Pyodide による Python 実行（jsDelivr CDNから読み込み）
-│   ├── js-runner.ts                                     # サンドボックスiframeによる JavaScript 実行
+│   ├── run-timeout.ts                                   # コード実行の時間制限の既定値と時間切れの文言
+│   ├── js-runner.ts                                     # サンドボックスiframeによる JavaScript 実行（時間制限の切り替え・停止）
 │   ├── tiptap/
 │   │   ├── note-extensions.ts                         # ノート・ひな形・小テストのエディタと表示（rich-content）で共通の拡張機能
 │   │   └── resizable-image-extension.ts                 # 画像リサイズ拡張
