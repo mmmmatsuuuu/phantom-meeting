@@ -70,7 +70,7 @@
 ### 前提
 
 - Docker / Docker Compose
-- [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)（ローカル DB・認証を起動するため）
+- [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) v3 以降（ローカル DB・認証を起動するため。`supabase/config.toml` は v3 の形式で、v2 では読み込めない）
 
 ### 起動手順
 
