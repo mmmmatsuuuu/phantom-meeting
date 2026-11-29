@@ -9,7 +9,7 @@
 
 | 表記 | 層 | 実体 |
 |---|---|---|
-| フロント | ブラウザで動く処理 | Client Component（`"use client"`）、`lib/js-runner.ts`・`lib/pyodide-runner.ts` |
+| フロント | ブラウザで動く処理 | Client Component（`"use client"`）、`lib/js-runner.ts`・`lib/python-sandbox.ts` |
 | SC | バックエンド：Server Component | `app/**/page.tsx`・`layout.tsx` |
 | API | バックエンド：API Route | `app/api/**/route.ts` |
 | lib/db | バックエンド：データアクセス層 | `lib/db/*.ts`（Server Component・API Route から呼ばれる） |
@@ -93,8 +93,9 @@
 |---|---|---|
 | SC | 初期コードと自分の保存済みコードを取得 | `app/(student)/lessons/[lessonId]/page.tsx` |
 | lib/db | 初期コード一覧、自分の保存済みコード・実行結果の取得 | `code-snippets.ts` `getCodeSnippetsByLesson` / `getStudentCodeStatesByLesson` |
-| フロント | Python の実行（Pyodide を jsDelivr から読み込み、メインスレッドで実行） | `lib/pyodide-runner.ts` |
+| フロント | Python の実行（Pyodide を jsDelivr から読み込み、sandbox 付き iframe 内の Worker で実行。実行環境は使い回し、停止・時間切れで作り直す） | `lib/python-sandbox.ts` |
 | フロント | JavaScript の実行（sandbox 属性つき iframe 内で実行） | `lib/js-runner.ts` |
+| フロント | 時間制限（既定 10 秒）のオン・オフと停止。設定は保存しない | `components/lesson/playground.tsx`・`lib/run-timeout.ts` |
 | フロント | 「保存」ボタンで編集内容・実行結果を保存。「ノートに貼る」で開いているノートの末尾に追記 | `components/lesson/playground.tsx` |
 | API / lib/db | 編集内容・実行結果の保存（存在すれば更新・なければ作成） | `api/code-snippets/[snippetId]/state/route.ts` → `code-snippets.ts` `saveStudentCodeState` |
 | DB | 生徒×初期コードで1行（一意制約）。本人のみ読み書き可、教師は閲覧可 | 一意制約・RLS（`code_states`） |

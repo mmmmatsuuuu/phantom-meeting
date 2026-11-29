@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSandboxHtml } from "./maker-python-runner";
+import { buildSandboxHtml } from "./python-sandbox";
 
 describe("buildSandboxHtml", () => {
   it("外部への通信を CSP で遮断する", () => {

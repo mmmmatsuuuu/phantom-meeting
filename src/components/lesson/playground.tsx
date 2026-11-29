@@ -4,6 +4,8 @@ import { useState, useRef, useEffect } from "react";
 import type { CodeSnippet, StudentCodeStateEntry } from "@/lib/db/code-snippets";
 import CodeEditor from "@/components/lesson/code-editor";
 import SubmitButton from "@/components/shared/submit-button";
+import type { PythonSandbox } from "@/lib/python-sandbox";
+import { DEFAULT_RUN_TIMEOUT_MS } from "@/lib/run-timeout";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -71,7 +73,12 @@ export default function Playground({
   // 初期コードへのリセット時にエディタを強制再マウントさせるためのバージョンカウンタ（key に含める）
   const [resetVersionBySnippet, setResetVersionBySnippet] = useState<Record<string, number>>({});
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
-  const [running, setRunning] = useState(false);
+  // preparing は Python の実行環境を読み込んでいる間（初回のみ数秒かかる）
+  const [runState, setRunState] = useState<"idle" | "preparing" | "running">("idle");
+  const [stoppedByUser, setStoppedByUser] = useState(false);
+  // 時間制限。モデル化とシミュレーションなど重い処理のために生徒が外せるが、保存はしない
+  // （無限ループで動き続ける事故を防ぐため、ページを開き直すたびにオンに戻す）
+  const [timeLimitOn, setTimeLimitOn] = useState(true);
   const [runError, setRunError] = useState<string | null>(null);
   const [pendingInput, setPendingInput] = useState<{
     prompt: string;
@@ -80,6 +87,20 @@ export default function Playground({
   const [inputDraft, setInputDraft] = useState("");
   // input() に答えた値をコンソールへエコーするため、実行中のonOutputを参照できるようにする
   const onOutputRef = useRef<(text: string) => void>(() => {});
+  // Python の実行環境は実行のたびに作り直さず使い回す（読み込みに数秒かかるため）。停止・時間切れで破棄されたら作り直す
+  const sandboxRef = useRef<PythonSandbox | null>(null);
+  const stopRef = useRef<(() => void) | null>(null);
+  // 実行環境の読み込み中など、止める手段が用意される前に停止が押されたことを覚えておく
+  const stopRequestedRef = useRef(false);
+
+  // ページを離れたら実行中のコードを止め、実行環境も片付ける
+  useEffect(
+    () => () => {
+      stopRef.current?.();
+      sandboxRef.current?.dispose();
+    },
+    []
+  );
 
   const isDirty = (snippetId: string) => {
     const saved = savedBySnippet[snippetId];
@@ -131,15 +152,6 @@ export default function Playground({
     }
   };
 
-  // Python の input() 呼び出しに応答する。コンソール内のテキストボックスに
-  // 入力・送信されるまで解決しない Promise を返す（メインスレッドはブロックしない）
-  const requestInput = (prompt: string): Promise<string> => {
-    return new Promise((resolve) => {
-      setInputDraft("");
-      setPendingInput({ prompt, resolve });
-    });
-  };
-
   const submitPendingInput = () => {
     if (!pendingInput) return;
     // 生徒が入力した値自体もコンソール（＝メモに保存される内容）に残す。
@@ -150,10 +162,13 @@ export default function Playground({
   };
 
   const handleRun = async () => {
-    if (!activeSnippet || running) return;
+    if (!activeSnippet || runState !== "idle") return;
     const snippetId = activeSnippet.id;
     const code = codeBySnippet[snippetId] ?? "";
-    setRunning(true);
+    const timeoutMs = timeLimitOn ? DEFAULT_RUN_TIMEOUT_MS : null;
+    setRunState(activeSnippet.language === "python" ? "preparing" : "running");
+    setStoppedByUser(false);
+    stopRequestedRef.current = false;
     setOutputBySnippet((prev) => ({ ...prev, [snippetId]: "" }));
     setRunError(null);
     setPendingInput(null);
@@ -171,18 +186,50 @@ export default function Playground({
 
     try {
       if (activeSnippet.language === "python") {
-        const { runPythonCode } = await import("@/lib/pyodide-runner");
-        const result = await runPythonCode(code, onOutput, requestInput);
-        setRunError(result.error);
+        const { createPythonSandbox } = await import("@/lib/python-sandbox");
+        if (!sandboxRef.current || sandboxRef.current.isDisposed()) {
+          sandboxRef.current = createPythonSandbox();
+        }
+        const sandbox = sandboxRef.current;
+        const error = await new Promise<string | null>((resolve) => {
+          const run = sandbox.run(
+            code,
+            {
+              onStarted: () => setRunState("running"),
+              onOutput,
+              onInputRequest: (prompt) => {
+                // プロンプト文言を改行なしでコンソールに反映し、その場に入力欄が続く見た目にする
+                onOutput(prompt);
+                setInputDraft("");
+                setPendingInput({ prompt, resolve: (value) => run.sendInput(value) });
+              },
+              onFinish: resolve,
+            },
+            { timeoutMs }
+          );
+          stopRef.current = run.stop;
+          if (stopRequestedRef.current) run.stop();
+        });
+        setRunError(error);
       } else {
         const { runJavaScriptCode } = await import("@/lib/js-runner");
-        const result = await runJavaScriptCode(code, onOutput);
+        const run = runJavaScriptCode(code, onOutput, { timeoutMs });
+        stopRef.current = run.stop;
+        if (stopRequestedRef.current) run.stop();
+        const result = await run.result;
         setRunError(result.error);
       }
     } finally {
-      setRunning(false);
+      stopRef.current = null;
+      setRunState("idle");
       setPendingInput(null);
     }
+  };
+
+  const handleStop = () => {
+    stopRequestedRef.current = true;
+    setStoppedByUser(true);
+    stopRef.current?.();
   };
 
   const confirmReset = () => {
@@ -194,6 +241,7 @@ export default function Playground({
     setCodeBySnippet((prev) => ({ ...prev, [snippetId]: initialCode }));
     setOutputBySnippet((prev) => ({ ...prev, [snippetId]: "" }));
     setRunError(null);
+    setStoppedByUser(false);
     setResetVersionBySnippet((prev) => ({ ...prev, [snippetId]: (prev[snippetId] ?? 0) + 1 }));
   };
 
@@ -239,6 +287,7 @@ export default function Playground({
                 onClick={() => {
                   setActiveId(s.id);
                   setRunError(null);
+                  setStoppedByUser(false);
                   setSaveError(null);
                 }}
                 className={`pb-0.5 border-b-2 transition-colors ${
@@ -264,37 +313,87 @@ export default function Playground({
             onRun={handleRun}
           />
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={handleRun}
-              disabled={running}
-              className="px-4 py-2 text-sm rounded-sm bg-primary text-primary-foreground hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+          {/* 3 つのまとまりに分ける。実行／停止（主操作）｜保存などこのサイト独自の操作｜時間制限（実行環境の設定） */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="flex items-center gap-2">
+              {/* 実行中は同じ場所が停止ボタンに変わる。幅を揃えて、切り替わっても周りが動かないようにする */}
+              {runState === "idle" ? (
+                <button
+                  onClick={handleRun}
+                  className="w-24 py-2 text-sm rounded-sm border border-primary bg-primary text-primary-foreground hover:opacity-90 transition-opacity"
+                >
+                  ▶ 実行
+                </button>
+              ) : (
+                <button
+                  onClick={handleStop}
+                  className="w-24 py-2 text-sm rounded-sm border border-red-pen bg-sheet text-red-pen font-semibold hover:bg-surface transition-colors"
+                >
+                  ■ 停止
+                </button>
+              )}
+              {runState === "preparing" && (
+                <span className="text-xs text-muted-foreground">準備中…（初回は少し時間がかかります）</span>
+              )}
+              {runState === "running" && <span className="text-xs text-muted-foreground">実行中…</span>}
+            </div>
+
+            <div role="group" aria-label="コードの保存" className="flex items-center gap-2 pl-3 border-l border-rule-strong">
+              <SubmitButton
+                loading={saving}
+                loadingLabel="保存中..."
+                disabled={!isDirty(activeSnippet.id)}
+                onClick={handleSave}
+                className="px-3 py-2 text-sm rounded-sm border border-ink hover:bg-surface transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                保存
+              </SubmitButton>
+              <button
+                onClick={handleSaveToMemo}
+                className="px-3 py-2 text-sm rounded-sm border border-ink hover:bg-surface transition-colors"
+              >
+                ノートに貼る
+              </button>
+              <button
+                onClick={() => setResetConfirmOpen(true)}
+                className="px-3 py-2 text-sm rounded-sm border border-ink hover:bg-surface transition-colors"
+                title="教師が配信した初期コードに戻す"
+              >
+                初期コードに戻す
+              </button>
+            </div>
+
+            <label
+              className={`ml-auto flex items-center gap-2 text-xs ${
+                runState === "idle" ? "cursor-pointer" : "opacity-50 cursor-not-allowed"
+              }`}
+              title={runState === "idle" ? undefined : "実行中は切り替えられません"}
             >
-              {running ? "実行中..." : "▶ 実行"}
-            </button>
-            <SubmitButton
-              loading={saving}
-              loadingLabel="保存中..."
-              disabled={!isDirty(activeSnippet.id)}
-              onClick={handleSave}
-              className="px-3 py-2 text-sm rounded-sm border border-ink hover:bg-surface transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              保存
-            </SubmitButton>
-            <button
-              onClick={handleSaveToMemo}
-              className="px-3 py-2 text-sm rounded-sm border border-ink hover:bg-surface transition-colors"
-            >
-              ノートに貼る
-            </button>
-            <button
-              onClick={() => setResetConfirmOpen(true)}
-              className="ml-auto px-2.5 py-1 text-xs rounded-sm border border-ink hover:bg-surface transition-colors"
-              title="教師が配信した初期コードに戻す"
-            >
-              初期コードに戻す
-            </button>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={timeLimitOn}
+                disabled={runState !== "idle"}
+                onClick={() => setTimeLimitOn((v) => !v)}
+                className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border transition-colors disabled:cursor-not-allowed ${
+                  timeLimitOn ? "bg-ink border-ink" : "bg-sheet border-rule-strong"
+                }`}
+              >
+                <span
+                  className={`inline-block h-3 w-3 rounded-full transition-transform ${
+                    timeLimitOn ? "translate-x-3 bg-sheet" : "translate-x-0.5 bg-rule-strong"
+                  }`}
+                />
+              </button>
+              時間制限（{DEFAULT_RUN_TIMEOUT_MS / 1000}秒）
+            </label>
           </div>
+
+          {!timeLimitOn && (
+            <p className="-mt-1 text-xs text-red-pen">
+              時間制限をオフにしています。終わらないときは「■ 停止」を押してください（ページを開き直すとオンに戻ります）
+            </p>
+          )}
 
           <div className="flex justify-between gap-2 text-xs text-muted-foreground">
             <span>実行結果</span>
@@ -309,7 +408,10 @@ export default function Playground({
             {runError && (
               <p className="mt-1 font-semibold text-red-pen">{formatRunError(runError)}</p>
             )}
-            {!output && !runError && !pendingInput && (
+            {stoppedByUser && runState === "idle" && (
+              <p className="mt-1 text-muted-foreground">■ 停止しました</p>
+            )}
+            {!output && !runError && !pendingInput && !stoppedByUser && (
               <span className="text-muted-foreground">「実行」を押すと結果がここに表示されます</span>
             )}
             {pendingInput && (
