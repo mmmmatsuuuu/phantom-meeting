@@ -12,7 +12,9 @@ import python from "highlight.js/lib/languages/python";
 import c from "highlight.js/lib/languages/c";
 import xml from "highlight.js/lib/languages/xml";
 import css from "highlight.js/lib/languages/css";
+import { Color } from "@tiptap/extension-text-style";
 import { ResizableImage } from "@/lib/tiptap/resizable-image-extension";
+import { NoteTextStyle } from "@/lib/tiptap/note-colors";
 
 const lowlight = createLowlight();
 lowlight.register("javascript", javascript);
@@ -36,7 +38,8 @@ export function createNoteExtensions({
   openLinksOnClick?: boolean;
 } = {}) {
   return [
-    StarterKit.configure({ codeBlock: false }),
+    // StarterKit にも Link が入っているため外し、下の設定付きの Link だけを使う
+    StarterKit.configure({ codeBlock: false, link: false }),
     Link.configure({ openOnClick: openLinksOnClick }),
     CodeBlockLowlight.configure({ lowlight }),
     ...(placeholder !== undefined ? [Placeholder.configure({ placeholder })] : []),
@@ -45,5 +48,7 @@ export function createNoteExtensions({
     TableCell,
     TableHeader,
     ResizableImage,
+    NoteTextStyle,
+    Color,
   ];
 }
