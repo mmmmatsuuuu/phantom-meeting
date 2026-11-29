@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  experimental: {
+    // セキュリティアップデートが出たときに、開発ツールが `next upgrade --agent=security` を案内する（既定値と同じだが明示しておく）
+    agentUpgrade: "security",
+  },
   async redirects() {
     // リダイレクトのみを行うページコンポーネント（redirect()を呼ぶだけの
     // Server Component）は、Turbopackの開発サーバーでRSCのパフォーマンス
