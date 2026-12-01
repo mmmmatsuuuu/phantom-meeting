@@ -247,7 +247,12 @@ export default function NoteSection({ lessonId, template, ref }: Props) {
       <div className={active.kind === "none" || memos === null ? "hidden" : "space-y-3"}>
         <div className="border border-rule-strong focus-within:border-ink">
           {editor && (
-            <MemoToolbar editor={editor} codeBlockLang={codeBlockLang} isCodeBlockActive={isCodeBlockActive} />
+            <MemoToolbar
+              editor={editor}
+              codeBlockLang={codeBlockLang}
+              isCodeBlockActive={isCodeBlockActive}
+              sticky
+            />
           )}
           <div className="graph-paper">
             <EditorContent editor={editor} />
