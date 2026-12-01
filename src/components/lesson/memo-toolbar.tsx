@@ -8,6 +8,8 @@ type Props = {
   editor: Editor;
   codeBlockLang: string;
   isCodeBlockActive: boolean;
+  /** ページをスクロールしてもヘッダーの下に貼り付いて追従させる（長いノートでも書式を変えやすくする） */
+  sticky?: boolean;
 };
 
 type ToolbarButtonProps = {
@@ -83,7 +85,7 @@ function TableGrid({ onSelect }: { onSelect: (rows: number, cols: number) => voi
   );
 }
 
-export default function MemoToolbar({ editor, codeBlockLang, isCodeBlockActive }: Props) {
+export default function MemoToolbar({ editor, codeBlockLang, isCodeBlockActive, sticky = false }: Props) {
   const [showLinkInput, setShowLinkInput] = useState(false);
   const [linkUrl, setLinkUrl] = useState("");
   const [showTableGrid, setShowTableGrid] = useState(false);
@@ -149,7 +151,12 @@ export default function MemoToolbar({ editor, codeBlockLang, isCodeBlockActive }
   // 1 行目は文字に付けるもの（装飾・色）、2 行目は行やブロックに関わるもの（段落・挿入）。
   // 表の編集やリンクの入力など、状況によって出てくるものは最後の行にまとめ、上の 2 行の並びが動かないようにする
   return (
-    <div className="flex flex-col gap-1 px-2 py-1.5 border-b border-rule bg-surface font-sans">
+    // sticky のときはヘッダー（h-14、z-10）のすぐ下に止める。ヘッダーより下、エディタ本文より上に重ねる
+    <div
+      className={`flex flex-col gap-1 px-2 py-1.5 border-b border-rule bg-surface font-sans ${
+        sticky ? "sticky top-14 z-[5]" : ""
+      }`}
+    >
       <div className="flex flex-wrap items-center gap-y-1">
         <ToolbarGroup label="文字の装飾">
           <ToolbarButton
