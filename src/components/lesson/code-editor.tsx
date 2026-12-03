@@ -5,7 +5,7 @@ import { EditorView, basicSetup } from "codemirror";
 import { EditorState, Prec } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 import { indentWithTab } from "@codemirror/commands";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
 import { tags } from "@lezer/highlight";
 import { python } from "@codemirror/lang-python";
 import { javascript } from "@codemirror/lang-javascript";
@@ -49,6 +49,8 @@ export default function CodeEditor({ language, initialValue, onChange, onRun }: 
       extensions: [
         basicSetup,
         language === "python" ? python() : javascript(),
+        // CodeMirror の既定は2文字。Python は PEP 8 と教師が配る初期コードに合わせて4文字にそろえる
+        indentUnit.of(language === "python" ? "    " : "  "),
         // basicSetup の既定の色分けより優先させる
         Prec.high(syntaxHighlighting(highlightStyle)),
         // Mod-Enter は CodeMirror の慣例でMacはCmd、Windows/LinuxはCtrlに自動対応する。
