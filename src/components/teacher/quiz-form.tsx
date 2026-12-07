@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import QuizQuestionEditor from "@/components/teacher/quiz-question-editor";
 import type { QuizQuestionType } from "@/lib/db/quizzes";
 import { textToTiptapDoc } from "@/lib/tiptap-utils";
+import { toOptionTexts } from "@/lib/quiz-ordering";
 import SubmitButton from "@/components/shared/submit-button";
 
 const QUESTION_TYPE_LABELS: Record<QuizQuestionType, string> = {
@@ -87,8 +88,9 @@ export default function QuizForm({ lessonId, returnHref }: Props) {
 
       const content = textToTiptapDoc(q.content as string | undefined);
       const explanation = textToTiptapDoc(q.explanation as string | undefined);
+      // 選択肢は文字列で保存する（`[10, 2, 5]` のような数値のままだと並び替えが効かない）
       const options = Array.isArray(q.options)
-        ? (q.options as string[])
+        ? toOptionTexts(q.options)
         : ["", ""];
 
       imported.push({
