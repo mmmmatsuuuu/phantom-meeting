@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { getLessonWithUnit } from "@/lib/db/contents";
 import { getQuizWithQuestions, getStudentQuizStatuses, isReviewNeeded } from "@/lib/db/quizzes";
@@ -9,6 +10,7 @@ import {
 } from "@/lib/db/code-snippets";
 import { getUserProfile } from "@/lib/supabase/server";
 import LessonContent from "@/components/lesson/lesson-content";
+import { LESSON_LAYOUT_COOKIE, parseLessonLayout } from "@/lib/lesson-layout";
 
 type Props = {
   params: Promise<{ lessonId: string }>;
@@ -17,12 +19,15 @@ type Props = {
 export default async function LessonPage({ params }: Props) {
   const { lessonId } = await params;
 
-  const [lesson, quiz, profile, template] = await Promise.all([
+  const [lesson, quiz, profile, template, cookieStore] = await Promise.all([
     getLessonWithUnit(lessonId),
     getQuizWithQuestions(lessonId),
     getUserProfile(),
     getMemoTemplate(lessonId),
+    cookies(),
   ]);
+  // 生徒が前に調節した左右の幅（最初の表示から反映し、レイアウトがずれないようにする）
+  const initialLayout = parseLessonLayout(cookieStore.get(LESSON_LAYOUT_COOKIE)?.value);
 
   if (!lesson) return notFound();
   if (!profile) return notFound();
@@ -60,6 +65,7 @@ export default async function LessonPage({ params }: Props) {
         enablePlayground={lesson.enable_playground}
         codeSnippets={codeSnippets}
         initialCodeStates={initialCodeStates}
+        initialLayout={initialLayout}
       />
     </div>
   );
