@@ -323,3 +323,38 @@ export async function getMakerExport(eventId: string) {
     })),
   };
 }
+
+/**
+ * 1 クラス分の生徒・下書き・提出物を取得する（CSV 書き出し用、teacher/admin 用）。
+ * 一部だけ取れた状態で書き出すと未着手と区別できないため、どれかの取得に失敗したら null を返す
+ */
+export async function getMakerClassExport(
+  eventId: string,
+  range: { min: number; max: number }
+) {
+  const supabase = await createClient();
+  const profiles = await supabase
+    .from("profiles")
+    .select("id, display_name, student_number, role")
+    .eq("role", "student")
+    .gte("student_number", range.min)
+    .lte("student_number", range.max);
+  if (profiles.error) return null;
+
+  const userIds = profiles.data.map((p) => p.id);
+  const [works, submissions] = await Promise.all([
+    supabase
+      .from("maker_works")
+      .select("user_id, title, description, code, updated_at")
+      .eq("event_id", eventId)
+      .in("user_id", userIds),
+    supabase
+      .from("maker_submissions")
+      .select("user_id, title, description, code, submitted_at, hidden_at")
+      .eq("event_id", eventId)
+      .in("user_id", userIds),
+  ]);
+  if (works.error || submissions.error) return null;
+
+  return { profiles: profiles.data, works: works.data, submissions: submissions.data };
+}

@@ -128,6 +128,15 @@ export default function MakerSubmissionsBoard({ eventId, classes, roster: initia
         <p className="text-sm text-muted-foreground">
           提出 {submittedCount} / {entries.length} 人
         </p>
+        {/* 学籍番号が未設定の生徒はクラスに属さないため、書き出しの対象外にする */}
+        {target && (
+          <a
+            href={`/api/maker/events/${eventId}/export/csv?grade=${target.grade}&class=${target.classNum}`}
+            className="ml-auto px-3 py-2 text-sm rounded-md border hover:bg-muted transition-colors"
+          >
+            {target.grade}年{target.classNum}組をCSVで書き出す
+          </a>
+        )}
       </div>
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] gap-6 items-start">
