@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireUser } from "@/lib/api/auth";
 import { createQuizAttempt, getRecentQuizAttemptsWithAnswers } from "@/lib/db/quizzes";
 import type { QuizQuestion, QuizAttemptAnswerInput } from "@/lib/db/quizzes";
+import { isOrderingCorrect } from "@/lib/quiz-ordering";
 
 type AnswerPayload =
   | { questionId: string; type: "multiple_choice"; selectedText: string }
@@ -77,7 +78,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         isCorrect,
       });
     } else if (q.type === "ordering" && answer.type === "ordering") {
-      isCorrect = JSON.stringify(answer.items) === JSON.stringify(q.correct_answer as string[]);
+      isCorrect = isOrderingCorrect(answer.items, q.correct_answer);
       if (isCorrect) score++;
       answerDetails.push({
         questionId: q.id,

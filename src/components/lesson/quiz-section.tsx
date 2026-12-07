@@ -22,6 +22,7 @@ import Link from "next/link";
 import RichContent from "@/components/shared/rich-content";
 import SubmitButton from "@/components/shared/submit-button";
 import type { QuizWithQuestions, QuizQuestion } from "@/lib/db/quizzes";
+import { isOrderingCorrect, toOptionTexts } from "@/lib/quiz-ordering";
 
 // --------------- 型 ---------------
 
@@ -129,8 +130,7 @@ function QuestionCard({ question, index, answer, onAnswerChange, state }: Questi
       return answer.shuffledOptions[answer.selectedIndex] === correctText;
     }
     if (answer.type === "ordering" && question.type === "ordering") {
-      const correct = question.correct_answer as string[];
-      return JSON.stringify(answer.items) === JSON.stringify(correct);
+      return isOrderingCorrect(answer.items, question.correct_answer);
     }
     return null; // short_answer は自己採点
   }, [isSubmitted, answer, question]);
@@ -242,7 +242,7 @@ function QuestionCard({ question, index, answer, onAnswerChange, state }: Questi
                   ))}
                 </div>
                 {isCorrect === false && (
-                  <RedNote label="正しい順">{(question.correct_answer as string[]).join(" → ")}</RedNote>
+                  <RedNote label="正しい順">{toOptionTexts(question.correct_answer).join(" → ")}</RedNote>
                 )}
               </>
             )}
@@ -281,8 +281,9 @@ function initAnswer(question: QuizQuestion): Answer {
   if (question.type === "short_answer") {
     return { type: "short_answer", text: "" };
   }
-  // ordering: options をシャッフルして表示
-  const items = shuffleArray(question.options as string[]);
+  // ordering: options をシャッフルして表示。
+  // 数値で保存された選択肢もあるため、短冊の id と照合できるよう文字列にそろえる
+  const items = shuffleArray(toOptionTexts(question.options));
   return { type: "ordering", items };
 }
 
@@ -359,7 +360,7 @@ export default function QuizSection({ quiz, otherReviewCount = 0 }: Props) {
           if (ans.shuffledOptions[ans.selectedIndex] === correctText) correct++;
         }
       } else if (q.type === "ordering" && ans.type === "ordering") {
-        if (JSON.stringify(ans.items) === JSON.stringify(q.correct_answer as string[])) correct++;
+        if (isOrderingCorrect(ans.items, q.correct_answer)) correct++;
       }
       // short_answer は自己採点のためカウントしない
     });
