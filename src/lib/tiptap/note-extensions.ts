@@ -15,6 +15,7 @@ import css from "highlight.js/lib/languages/css";
 import { Color } from "@tiptap/extension-text-style";
 import { ResizableImage } from "@/lib/tiptap/resizable-image-extension";
 import { NoteTextStyle } from "@/lib/tiptap/note-colors";
+import { ImeCompositionGuard } from "@/lib/tiptap/ime-composition-guard";
 
 const lowlight = createLowlight();
 lowlight.register("javascript", javascript);
@@ -50,5 +51,6 @@ export function createNoteExtensions({
     ResizableImage,
     NoteTextStyle,
     Color,
+    ImeCompositionGuard,
   ];
 }
