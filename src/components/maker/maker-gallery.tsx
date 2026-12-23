@@ -13,9 +13,12 @@ import {
 import type { MakerGalleryItem } from "@/lib/db/maker";
 import { truncate } from "@/lib/utils";
 
+// 学籍番号は、画面に出さないだけでなくブラウザにも送らない
+export type MakerGalleryEntry = Omit<MakerGalleryItem, "student_number">;
+
 type Props = {
   eventId: string;
-  initialItems: MakerGalleryItem[];
+  initialItems: MakerGalleryEntry[];
   isTeacher: boolean;
 };
 
@@ -51,7 +54,7 @@ export default function MakerGallery({ eventId, initialItems, isTeacher }: Props
     }
   };
 
-  const toggleHidden = async (item: MakerGalleryItem) => {
+  const toggleHidden = async (item: MakerGalleryEntry) => {
     const hidden = item.hidden_at === null;
     setUpdating(true);
     setUpdateError(null);
@@ -107,10 +110,9 @@ export default function MakerGallery({ eventId, initialItems, isTeacher }: Props
             <span className="block mt-1 mb-2 font-hand text-[13px] leading-[1.8] text-muted-foreground break-words">
               {truncate(item.description, DESCRIPTION_LIMIT)}
             </span>
-            <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              {item.student_number ?? "教員"}
-              {item.hidden_at && <span className="font-semibold text-red-pen">公開停止中</span>}
-            </span>
+            {item.hidden_at && (
+              <span className="block text-xs font-semibold text-red-pen">公開停止中</span>
+            )}
           </button>
         ))}
       </div>
@@ -124,10 +126,9 @@ export default function MakerGallery({ eventId, initialItems, isTeacher }: Props
                 <div className="flex flex-wrap items-start justify-between gap-2 pr-6">
                   <div>
                     <DialogTitle className="font-hand font-semibold text-[22px]">{selected.title}</DialogTitle>
-                    <p className="text-xs text-muted-foreground">
-                      {selected.student_number ?? "教員"}
-                      {selected.hidden_at && <span className="ml-2 font-semibold text-red-pen">公開停止中</span>}
-                    </p>
+                    {selected.hidden_at && (
+                      <p className="text-xs font-semibold text-red-pen">公開停止中</p>
+                    )}
                   </div>
                   {isTeacher && (
                     <SubmitButton
