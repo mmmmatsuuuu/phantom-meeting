@@ -11,15 +11,22 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { MakerGalleryItem } from "@/lib/db/maker";
+import { truncate } from "@/lib/utils";
+
+// 学籍番号は、画面に出さないだけでなくブラウザにも送らない
+export type MakerGalleryEntry = Omit<MakerGalleryItem, "student_number">;
 
 type Props = {
   eventId: string;
-  initialItems: MakerGalleryItem[];
+  initialItems: MakerGalleryEntry[];
   isTeacher: boolean;
 };
 
 // 用紙の傾き（度）。並べたときに貼り出した感じが出るよう、少しずつ変える
 const TILTS = [-1.2, 0.8, -0.4, 1.1, -0.9, 0.5];
+
+// 一覧に出す説明の文字数（全文は作品を開いたときに表示する）
+const DESCRIPTION_LIMIT = 100;
 
 export default function MakerGallery({ eventId, initialItems, isTeacher }: Props) {
   const [items, setItems] = useState(initialItems);
@@ -47,7 +54,7 @@ export default function MakerGallery({ eventId, initialItems, isTeacher }: Props
     }
   };
 
-  const toggleHidden = async (item: MakerGalleryItem) => {
+  const toggleHidden = async (item: MakerGalleryEntry) => {
     const hidden = item.hidden_at === null;
     setUpdating(true);
     setUpdateError(null);
@@ -93,20 +100,19 @@ export default function MakerGallery({ eventId, initialItems, isTeacher }: Props
             key={item.user_id}
             onClick={() => openItem(item.user_id)}
             style={{ rotate: `${TILTS[index % TILTS.length]}deg` }}
-            className={`group relative text-left px-4 pt-[22px] pb-3.5 bg-sheet border border-rule-strong before:absolute before:-top-[7px] before:left-1/2 before:-ml-[7px] before:size-3.5 before:rounded-full before:bg-ink ${
+            className={`group relative flex flex-col justify-start text-left px-4 pt-[22px] pb-3.5 bg-sheet border border-rule-strong before:absolute before:-top-[7px] before:left-1/2 before:-ml-[7px] before:size-3.5 before:rounded-full before:bg-ink ${
               item.user_id === selectedId ? "outline-2 outline-offset-[3px] outline-ink" : ""
             }`}
           >
             <span className="block font-hand font-semibold text-[17px] leading-relaxed group-hover:underline underline-offset-4">
               {item.title}
             </span>
-            <span className="block mt-1 mb-2 font-hand text-[13px] leading-[1.8] text-muted-foreground line-clamp-2">
-              {item.description}
+            <span className="block mt-1 mb-2 font-hand text-[13px] leading-[1.8] text-muted-foreground break-words">
+              {truncate(item.description, DESCRIPTION_LIMIT)}
             </span>
-            <span className="flex items-center gap-2 text-xs text-muted-foreground">
-              {item.student_number ?? "教員"}
-              {item.hidden_at && <span className="font-semibold text-red-pen">公開停止中</span>}
-            </span>
+            {item.hidden_at && (
+              <span className="block text-xs font-semibold text-red-pen">公開停止中</span>
+            )}
           </button>
         ))}
       </div>
@@ -120,10 +126,9 @@ export default function MakerGallery({ eventId, initialItems, isTeacher }: Props
                 <div className="flex flex-wrap items-start justify-between gap-2 pr-6">
                   <div>
                     <DialogTitle className="font-hand font-semibold text-[22px]">{selected.title}</DialogTitle>
-                    <p className="text-xs text-muted-foreground">
-                      {selected.student_number ?? "教員"}
-                      {selected.hidden_at && <span className="ml-2 font-semibold text-red-pen">公開停止中</span>}
-                    </p>
+                    {selected.hidden_at && (
+                      <p className="text-xs font-semibold text-red-pen">公開停止中</p>
+                    )}
                   </div>
                   {isTeacher && (
                     <SubmitButton

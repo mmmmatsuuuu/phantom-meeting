@@ -35,9 +35,16 @@ export default async function MakerGalleryPage({ params, searchParams }: Props) 
 
   // 全員分を一度に出すと数百件になり、RLS の判定と転送量が増えるため、クラス単位で取得する
   const { grade, classNum } = resolveGalleryClass(query, studentNumber);
-  const items = canView
+  const galleryItems = canView
     ? await getMakerGalleryItems(eventId, studentNumberRange(grade, classNum))
     : [];
+  const items = galleryItems.map(({ user_id, title, description, submitted_at, hidden_at }) => ({
+    user_id,
+    title,
+    description,
+    submitted_at,
+    hidden_at,
+  }));
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">

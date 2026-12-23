@@ -6,6 +6,8 @@
  * ブラウザでも動く純粋関数（オプションの切り替えをその場で反映するため）。
  */
 
+import { truncate } from "@/lib/utils";
+
 export type ReviewQuestionType = "multiple_choice" | "short_answer" | "ordering";
 
 export type ReviewQuizQuestion = {
@@ -377,11 +379,6 @@ function snippetBlock(snippet: ReviewSnippet): string {
 
 function fence(body: string, language: string): string {
   return `\`\`\`${language}\n${body.replace(/\n+$/, "")}\n\`\`\``;
-}
-
-function truncate(text: string, limit: number): string {
-  const trimmed = text.trim();
-  return trimmed.length > limit ? `${trimmed.slice(0, limit)}…` : trimmed;
 }
 
 /** Markdown の表のセルを壊さないよう、区切り文字と改行を置き換える */

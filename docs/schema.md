@@ -204,7 +204,7 @@ maker_events（自由制作。既存テーブルへは unit_id の一方向の�
 |---|---|---|
 | event_id | uuid | PK、FK → maker_events |
 | user_id | uuid | PK、FK → profiles |
-| student_number | int | nullable、提出時点の学籍番号（作者表示用。生徒は他の生徒の profiles を読めないため） |
+| student_number | int | nullable、提出時点の学籍番号（作品展をクラス単位で取得・並べ替えるため。画面には出さない） |
 | title / description / code | text | 提出時点の下書きのコピー |
 | submitted_at | timestamptz | 再提出で更新 |
 | hidden_at | timestamptz | nullable、教員による公開停止。再提出しても解除されない |
